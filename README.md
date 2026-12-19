@@ -4,6 +4,8 @@ Eine Wichtel-App für Wunschzettel. Für die Teilnahme braucht man kein Konto:
 
 - **Ersteller** startet eine Runde und legt fest, wie viele Zettel jede Person höchstens schreiben darf. Er bekommt einen **geheimen Admin-Link** und einen **Teilnahme-Link** zum Weitergeben.
 - **Teilnehmende** öffnen den Teilnahme-Link, geben ihren Namen ein und schreiben ihre Zettel. Dabei bekommen sie einen **persönlichen Link**, über den sie später ihre Zuteilung sehen.
+- **Doppelte Namen** sind gesperrt. Groß- und Kleinschreibung sowie Leerzeichen zählen dabei nicht, „anna  müller“ gilt also als „Anna Müller“. So kann sich niemand unter einem schon vergebenen Namen eintragen.
+- **Vorab eintragen (optional):** In der Verwaltung kann der Ersteller Namen selbst eintragen und bekommt für jede Person einen persönlichen Link zum Weiterschicken. Der Name ist damit reserviert. Der gemeinsame Teilnahme-Link funktioniert trotzdem weiter.
 - **Verwaltung** zeigt nur die Namen, die Zahl der Zettel und ob jemand eingereicht hat. Inhalte liefert der Server dort gar nicht aus.
 - **Verteilung:** Niemand bekommt einen eigenen Zettel. Alle bekommen etwa gleich viele Zettel. Zettel derselben Person landen möglichst bei verschiedenen Wichteln, und gegenseitige Paare werden vermieden. Der Code dazu steht in `src/distribute.js`.
 

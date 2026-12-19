@@ -126,7 +126,7 @@ async function person(rid, token) {
   try { d = await api(`rounds/${rid}/me`, { token }); }
   catch (e) { return errorCard(e.status === 404 ? "Runde nicht gefunden" : "Link ungültig", e.status === 404 ? "Prüfe den Link." : "Dieser persönliche Link stimmt nicht (mehr). Die Person, die die Runde gestartet hat, kann dir einen neuen erzeugen."); }
   remember(rid, { title: d.round.title, me: token });
-  const fresh = sessionStorage.getItem("wichtel:new"); sessionStorage.removeItem("wichtel:new");
+  const fresh = sessionStorage.getItem("wichtel:new") || d.me.firstVisit; sessionStorage.removeItem("wichtel:new");
   const myLink = link(`p/${rid}/${token}`);
   const saveBox = `<div class="card ${fresh ? "" : ""}" ${fresh ? 'style="border:2px solid var(--gold)"' : ""}>
     <h3 style="margin-bottom:8px">${fresh ? "Wichtig: Speichere deinen persönlichen Link" : "Dein persönlicher Link"}</h3>
@@ -177,7 +177,7 @@ async function person(rid, token) {
   $("nc").onclick = () => ($("nf").hidden = true);
   $("nf").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await api(`rounds/${rid}/me`, { method: "PATCH", token, data: { name: $("nn").value } }); $("nm").textContent = $("nn").value.trim(); $("nf").hidden = true; }
+    try { const r = await api(`rounds/${rid}/me`, { method: "PATCH", token, data: { name: $("nn").value } }); $("nm").textContent = r.name; $("nf").hidden = true; msg("emsg", ""); }
     catch (err) { msg("emsg", err.message, true); }
   });
   $("sv").onclick = async () => {
@@ -221,6 +221,13 @@ async function admin(rid, token) {
       <div class="row between"><h2>Teilnehmende</h2><button class="ghost small" id="rf">Aktualisieren</button></div>
       <div class="scroll"><table><thead><tr><th>Name</th><th>Zettel</th><th>Status</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
       <div id="relink"></div>
+      <details id="pre" style="margin-top:18px">
+        <summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Personen vorab eintragen (optional)</summary>
+        <p class="small mute" style="margin-top:4px">Trag einen Namen ein und schick der Person ihren persönlichen Link direkt. Damit ist der Name für sie reserviert. Der gemeinsame Teilnahme-Link funktioniert weiterhin. Öffne die persönlichen Links nicht selbst.</p>
+        <form id="pf" class="row"><input id="pn" maxlength="60" placeholder="Name" aria-label="Name der Person"><button>Eintragen</button></form>
+        <div class="msg" id="pmsg"></div>
+        <div id="plinks" style="display:grid;gap:4px"></div>
+      </details>
     </div>
     <div class="grid2">
       <div class="card" id="dcard"></div>
@@ -230,6 +237,19 @@ async function admin(rid, token) {
       </form>
     </div>`;
     $("rf").onclick = refresh;
+    $("pf").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector("button"); btn.disabled = true;
+      try {
+        const r = await api(`rounds/${rid}/admin/people`, { method: "POST", token, data: { name: $("pn").value } });
+        const box = document.createElement("div");
+        const id = "pl" + r.personId;
+        box.innerHTML = linkField(id, "Persönlicher Link für " + esc(r.name), link(`p/${rid}/${r.token}`), "gold");
+        $("plinks").prepend(box);
+        $("pn").value = ""; msg("pmsg", ""); refresh();
+      } catch (err) { msg("pmsg", err.message, true); }
+      btn.disabled = false; $("pn").focus();
+    });
     $("setf").addEventListener("submit", async (e) => {
       e.preventDefault();
       try { await api(`rounds/${rid}/admin`, { method: "PATCH", token, data: { max: $("mx").value } }); msg("smsg", "Gespeichert."); refresh(); }
@@ -269,7 +289,7 @@ async function admin(rid, token) {
     const total = sub.reduce((n, p) => n + p.slipCount, 0);
     $("stats").innerHTML = `<div><div class="big">${people.length}</div><div class="mute small">angemeldet</div></div><div><div class="big">${sub.length}</div><div class="mute small">haben eingereicht</div></div><div><div class="big">${total}</div><div class="mute small">Zettel insgesamt</div></div>`;
     $("tb").innerHTML = people.length ? people.map((p) => {
-      const st = done ? (p.receives ? `<span class="chip done">erhält ${p.receives}</span>` : '<span class="chip">nicht dabei</span>') : p.submitted ? '<span class="chip ok">eingereicht</span>' : '<span class="chip wait">noch offen</span>';
+      const st = done ? (p.receives ? `<span class="chip done">erhält ${p.receives}</span>` : '<span class="chip">nicht dabei</span>') : p.submitted ? '<span class="chip ok">eingereicht</span>' : p.invited && !p.opened ? '<span class="chip">eingeladen</span>' : '<span class="chip wait">noch offen</span>';
       return `<tr><td>${esc(p.name)}</td><td>${p.submitted ? p.slipCount : "–"}</td><td>${st}</td><td><div class="row" style="justify-content:flex-end">
         <button class="ghost small" data-act="link" data-pid="${esc(p.id)}" data-name="${esc(p.name)}">Neuer Link</button>
         ${done ? "" : `<button class="ghost small" data-act="del" data-pid="${esc(p.id)}">Entfernen</button>`}</div></td></tr>`;
@@ -305,7 +325,7 @@ async function admin(rid, token) {
     }
   }
   await refresh();
-  poll = setInterval(() => { if (!document.hidden && !$("gconf")?.innerHTML && !$("rconf")?.innerHTML && !$("relink")?.innerHTML) refresh(); }, 15000);
+  poll = setInterval(() => { if (!document.hidden && document.activeElement !== $("pn") && !$("gconf")?.innerHTML && !$("rconf")?.innerHTML && !$("relink")?.innerHTML) refresh(); }, 15000);
 }
 
 // ---------- Router ----------

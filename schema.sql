@@ -14,9 +14,12 @@ CREATE TABLE IF NOT EXISTS people (
   id          TEXT PRIMARY KEY,
   round_id    TEXT NOT NULL REFERENCES rounds(id),
   name        TEXT NOT NULL,
+  name_key    TEXT,                       -- Name normalisiert, für die Prüfung auf doppelte Namen
   token_hash  TEXT NOT NULL,              -- SHA-256 des persönlichen Codes
   submitted   INTEGER NOT NULL DEFAULT 0,
+  invited     INTEGER NOT NULL DEFAULT 0, -- 1 = vom Admin vorab eingetragen
   joined_at   INTEGER NOT NULL,
+  opened_at   INTEGER,                    -- erster Aufruf des persönlichen Links
   updated_at  INTEGER
 );
 CREATE INDEX IF NOT EXISTS people_round ON people(round_id);
@@ -41,3 +44,5 @@ CREATE TABLE IF NOT EXISTS assignments (
 );
 CREATE INDEX IF NOT EXISTS assignments_round ON assignments(round_id);
 CREATE INDEX IF NOT EXISTS assignments_recipient ON assignments(recipient_id);
+-- Der eindeutige Index auf (round_id, name_key) wird im Worker angelegt (migrate),
+-- damit auch ältere Datenbanken die neue Spalte zuerst bekommen.

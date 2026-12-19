@@ -39,12 +39,80 @@ function ensureSchema(env) {
       .map((s) => s.replace(/--.*$/gm, "").trim())
       .filter(Boolean)
       .map((s) => env.DB.prepare(s));
-    schemaReady = env.DB.batch(statements).catch((err) => {
-      schemaReady = null;
-      throw err;
-    });
+    schemaReady = env.DB.batch(statements)
+      .then(() => migrate(env))
+      .catch((err) => {
+        schemaReady = null;
+        throw err;
+      });
   }
   return schemaReady;
+}
+
+// Ergänzt Spalten in Datenbanken, die mit einer älteren Version angelegt wurden.
+async function migrate(env) {
+  const cols = (await env.DB.prepare("PRAGMA table_info(people)").all()).results.map((c) => c.name);
+  if (!cols.includes("name_key")) {
+    await env.DB.prepare("ALTER TABLE people ADD COLUMN name_key TEXT").run();
+    const rows = (await env.DB.prepare("SELECT id, name FROM people").all()).results;
+    if (rows.length) {
+      await env.DB.batch(rows.map((r) => env.DB.prepare("UPDATE people SET name_key = ? WHERE id = ?").bind(nameKey(r.name), r.id)));
+    }
+  }
+  if (!cols.includes("invited")) await env.DB.prepare("ALTER TABLE people ADD COLUMN invited INTEGER NOT NULL DEFAULT 0").run();
+  if (!cols.includes("opened_at")) {
+    await env.DB.prepare("ALTER TABLE people ADD COLUMN opened_at INTEGER").run();
+    await env.DB.prepare("UPDATE people SET opened_at = joined_at").run();
+  }
+  try {
+    await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS people_round_name ON people(round_id, name_key)").run();
+  } catch (err) {
+    // Gibt es aus früheren Versionen schon doppelte Namen, bleibt es bei der Prüfung im Code.
+    console.warn("Eindeutiger Namensindex nicht angelegt:", err.message);
+  }
+}
+
+// Vergleichsschlüssel für Namen: Groß-/Kleinschreibung und Leerzeichen egal.
+function nameKey(name) {
+  return String(name).normalize("NFKC").toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
+}
+
+function cleanName(value) {
+  const name = cleanText(value, LIMITS.name, "Name").replace(/\s+/g, " ");
+  if (!name) fail(400, "Bitte gib einen Namen ein");
+  return name;
+}
+
+async function nameTaken(env, roundId, name, exceptId = "") {
+  const row = await env.DB.prepare("SELECT id FROM people WHERE round_id = ? AND name_key = ? AND id != ?")
+    .bind(roundId, nameKey(name), exceptId)
+    .first();
+  return Boolean(row);
+}
+
+const NAME_TAKEN = "Dieser Name ist in der Runde schon vergeben. Bitte ergänze ihn, z. B. mit Nachnamen oder Initial.";
+
+// Trägt eine Person ein (selbst über den Teilnahme-Link oder vorab durch den Admin).
+async function addPerson(env, roundId, rawName, { invited }) {
+  const name = cleanName(rawName);
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM people WHERE round_id = ?").bind(roundId).first("n");
+  if (n >= LIMITS.people) fail(409, "Diese Runde ist voll");
+  if (await nameTaken(env, roundId, name)) fail(409, NAME_TAKEN);
+  const pid = randomId(9);
+  const secret = randomId(24);
+  const now = Date.now();
+  try {
+    await env.DB.prepare(
+      `INSERT INTO people (id, round_id, name, name_key, token_hash, submitted, invited, joined_at, opened_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`
+    )
+      .bind(pid, roundId, name, nameKey(name), await sha256(secret), invited ? 1 : 0, now, invited ? null : now)
+      .run();
+  } catch (err) {
+    if (/UNIQUE/i.test(String(err?.message))) fail(409, NAME_TAKEN);
+    throw err;
+  }
+  return { personId: pid, name, token: `${pid}.${secret}` };
 }
 
 class HttpError extends Error {
@@ -172,18 +240,8 @@ async function api(request, env, url) {
   if (m === "POST" && rest === "join") {
     const r = await getRound(env, roundId);
     if (r.status !== "open") fail(409, "Die Zettel dieser Runde sind schon verteilt");
-    const name = cleanText((await body(request)).name, LIMITS.name, "Name");
-    if (!name) fail(400, "Bitte gib deinen Namen ein");
-    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM people WHERE round_id = ?").bind(roundId).first("n");
-    if (n >= LIMITS.people) fail(409, "Diese Runde ist voll");
-    const pid = randomId(9);
-    const secret = randomId(24);
-    await env.DB.prepare(
-      "INSERT INTO people (id, round_id, name, token_hash, submitted, joined_at) VALUES (?, ?, ?, ?, 0, ?)"
-    )
-      .bind(pid, roundId, name, await sha256(secret), Date.now())
-      .run();
-    return json({ personId: pid, token: `${pid}.${secret}` }, 201);
+    const p = await addPerson(env, roundId, (await body(request)).name, { invited: false });
+    return json({ personId: p.personId, token: p.token }, 201);
   }
 
   // ----- Teilnehmende -----
@@ -191,6 +249,8 @@ async function api(request, env, url) {
   // GET /api/rounds/:id/me
   if (m === "GET" && rest === "me") {
     const { round, person } = await requirePerson(request, env, roundId);
+    const firstVisit = !person.opened_at;
+    if (firstVisit) await env.DB.prepare("UPDATE people SET opened_at = ? WHERE id = ?").bind(Date.now(), person.id).run();
     const own = await env.DB.prepare("SELECT text FROM slips WHERE author_id = ? ORDER BY position")
       .bind(person.id)
       .all();
@@ -207,7 +267,7 @@ async function api(request, env, url) {
     }
     return json({
       round: { title: round.title, max: round.max_slips, status: round.status },
-      me: { name: person.name, submitted: Boolean(person.submitted) },
+      me: { name: person.name, submitted: Boolean(person.submitted), firstVisit },
       slips: own.results.map((x) => x.text),
       assigned,
     });
@@ -216,10 +276,17 @@ async function api(request, env, url) {
   // PATCH /api/rounds/:id/me  {name}
   if (m === "PATCH" && rest === "me") {
     const { person } = await requirePerson(request, env, roundId);
-    const name = cleanText((await body(request)).name, LIMITS.name, "Name");
-    if (!name) fail(400, "Bitte gib deinen Namen ein");
-    await env.DB.prepare("UPDATE people SET name = ?, updated_at = ? WHERE id = ?").bind(name, Date.now(), person.id).run();
-    return json({ ok: true });
+    const name = cleanName((await body(request)).name);
+    if (await nameTaken(env, roundId, name, person.id)) fail(409, NAME_TAKEN);
+    try {
+      await env.DB.prepare("UPDATE people SET name = ?, name_key = ?, updated_at = ? WHERE id = ?")
+        .bind(name, nameKey(name), Date.now(), person.id)
+        .run();
+    } catch (err) {
+      if (/UNIQUE/i.test(String(err?.message))) fail(409, NAME_TAKEN);
+      throw err;
+    }
+    return json({ ok: true, name });
   }
 
   // PUT /api/rounds/:id/me/slips  {slips: [text, ...]}
@@ -256,7 +323,7 @@ async function api(request, env, url) {
   if (m === "GET" && rest === "admin") {
     const round = await requireAdmin(request, env, roundId);
     const rows = await env.DB.prepare(
-      `SELECT p.id, p.name, p.submitted, p.joined_at,
+      `SELECT p.id, p.name, p.submitted, p.joined_at, p.invited, p.opened_at,
               (SELECT COUNT(*) FROM slips s WHERE s.author_id = p.id) AS slip_count,
               (SELECT COUNT(*) FROM assignments a WHERE a.recipient_id = p.id) AS receives
        FROM people p WHERE p.round_id = ? ORDER BY p.joined_at`
@@ -274,6 +341,8 @@ async function api(request, env, url) {
         id: p.id,
         name: p.name,
         submitted: Boolean(p.submitted) && p.slip_count > 0,
+        invited: Boolean(p.invited),
+        opened: Boolean(p.opened_at),
         slipCount: p.slip_count,
         receives: p.receives,
       })),
@@ -356,12 +425,20 @@ async function api(request, env, url) {
     return json({ ok: true });
   }
 
+  // POST /api/rounds/:id/admin/people  {name}  – Person vorab eintragen, liefert ihren persönlichen Link
+  if (m === "POST" && rest === "admin/people") {
+    const round = await requireAdmin(request, env, roundId);
+    if (round.status !== "open") fail(409, "Nach der Verteilung kann niemand mehr eingetragen werden");
+    const p = await addPerson(env, roundId, (await body(request)).name, { invited: true });
+    return json(p, 201);
+  }
+
   // POST /api/rounds/:id/admin/people/:pid/relink  – neuen persönlichen Link erzeugen
   const relink = rest.match(/^admin\/people\/([\w-]+)\/relink$/);
   if (m === "POST" && relink) {
     await requireAdmin(request, env, roundId);
     const secret = randomId(24);
-    const r = await env.DB.prepare("UPDATE people SET token_hash = ? WHERE id = ? AND round_id = ?")
+    const r = await env.DB.prepare("UPDATE people SET token_hash = ?, opened_at = NULL WHERE id = ? AND round_id = ?")
       .bind(await sha256(secret), relink[1], roundId)
       .run();
     if (!r.meta.changes) fail(404, "Person nicht gefunden");
