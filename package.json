@@ -1,0 +1,15 @@
+{
+  "name": "wichtel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 execute wichtel --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute wichtel --remote --file=schema.sql",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

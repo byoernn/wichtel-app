@@ -1,0 +1,26 @@
+# Konfiguration für Cloudflare Workers
+name = "wichtel"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+# Die Seite (HTML, CSS, JS) aus dem Ordner public
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Datenbank. Ohne database_id legt "wrangler deploy" sie beim ersten Mal
+# automatisch an. Die Tabellen erzeugt der Worker selbst (schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "wichtel"
+
+# SQL-Datei als Text in den Worker einbinden
+[[rules]]
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true
+
+# Optional: Nur wer diesen Code kennt, darf neue Runden anlegen.
+# Statt hier einzutragen besser geheim setzen: npx wrangler secret put CREATE_KEY
+# [vars]
+# CREATE_KEY = ""

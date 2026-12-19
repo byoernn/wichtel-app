@@ -1,0 +1,61 @@
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f2,#1a0b0e);--ink:light-dark(#2a1416,#f6ece6);--mute:light-dark(#7a5b5e,#c7aaa9);
+--red:light-dark(#b3122e,#8e0f25);--red2:light-dark(#8e0c22,#5e0a18);--gold:#f2c14e;--card:light-dark(#fff,#26131a);--line:light-dark(#ead9d2,#3e2229);
+--ok:light-dark(#1f7a4d,#6fd3a0);--warn:light-dark(#a15c00,#f2c14e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+h2{font-size:24px;font-weight:700;margin-bottom:12px}
+h3{font-size:18px;font-weight:700}
+a{color:inherit}
+header{background:var(--red);color:#fff;padding:28px 16px 34px}
+header .in{max-width:1000px;margin:auto;display:flex;gap:24px;align-items:center;justify-content:space-between}
+header p{margin:8px 0 0;opacity:.9;max-width:52ch}
+header nav a{color:#fff;text-decoration:none;font-weight:600;opacity:.9}
+header nav a:hover{opacity:1;text-decoration:underline}
+.art{width:220px;flex:none}
+main{max-width:1000px;margin:auto;padding:24px 16px 64px;display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:92px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.field{margin-bottom:14px}
+button{font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:999px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button:hover{background:var(--red2)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.ghost:hover{border-color:var(--red)}
+button.gold{background:var(--gold);color:#2a1416}
+button.gold:hover{filter:brightness(.95)}
+button.small{min-height:36px;padding:4px 12px;font-size:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row input{flex:1 1 220px}
+.between{justify-content:space-between}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.chip{display:inline-block;padding:3px 11px;border-radius:999px;font-size:14px;font-weight:600;background:var(--line);white-space:nowrap}
+.chip.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.chip.wait{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.chip.done{background:var(--gold);color:#2a1416}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.big{font-family:Rubik,sans-serif;font-size:44px;font-weight:800;line-height:1}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:16px}
+.slip{background:light-dark(#fffaf0,#2f1a20);border:1.5px dashed color-mix(in srgb,var(--gold) 70%,var(--line));border-radius:12px;padding:16px}
+.slip .from{font-size:14px;color:var(--mute);margin-bottom:6px;font-weight:600}
+.slip p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.slips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.note{border-inline-start:4px solid var(--gold);padding:10px 14px;background:color-mix(in srgb,var(--gold) 12%,transparent);border-radius:8px}
+.confirm{margin-top:14px;padding:16px;border-radius:12px;border:1.5px solid var(--red)}
+.msg{min-height:1.5em;font-size:14px;margin-top:8px}
+.msg.bad{color:var(--red)}
+ul.rounds{list-style:none;padding:0;margin:0}
+ul.rounds li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+@media(max-width:820px){.art{display:none}}
+@media(max-width:600px){table{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.card{animation:up .25s ease-out}@keyframes up{from{opacity:0;transform:translateY(6px)}}}
