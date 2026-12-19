@@ -33,11 +33,11 @@ Dafür musst du nichts auf deinem Rechner installieren und keine Datenbank von H
 2. **Worker anlegen:** Wähle links **Compute (Workers) → Workers & Pages** und klicke auf **Create**.
 3. **Repo importieren:** Wähle **Import a repository** und verbinde GitHub. Erlaube Cloudflare den Zugriff auf dieses Repo, dann wähle es aus.
 4. **Einstellungen:**
-   - Project name: `wichtel`, muss zu `name` in `wrangler.toml` passen
+   - Project name: `wichtel-app`, muss zu `name` in `wrangler.toml` passen
    - Build command: leer lassen
    - Deploy command: `npx wrangler deploy`
    - Root directory: `/`
-5. **Deploy:** Klicke auf **Deploy**. Nach etwa einer Minute erscheint die Adresse `https://wichtel.<dein-name>.workers.dev`.
+5. **Deploy:** Klicke auf **Deploy**. Nach etwa einer Minute erscheint die Adresse `https://wichtel-app.<dein-name>.workers.dev`.
 
 Jede Änderung, die du ins Repo pushst, wird danach automatisch neu ausgerollt.
 

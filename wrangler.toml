@@ -1,5 +1,7 @@
 # Konfiguration für Cloudflare Workers
-name = "wichtel"
+name = "wichtel-app"
+# Adresse wichtel-app.<konto>.workers.dev bei jedem Deploy einschalten
+workers_dev = true
 main = "src/worker.js"
 compatibility_date = "2025-06-01"
 
