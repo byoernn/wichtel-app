@@ -1,6 +1,7 @@
 {
   "name": "wichtel",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

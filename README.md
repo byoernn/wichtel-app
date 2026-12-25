@@ -84,3 +84,7 @@ Die Startseite zeigt danach ein Feld „Erstell-Code“. Zum Mitmachen braucht n
 - **Link verloren?** In der Verwaltung gibt es pro Person den Button **Neuer Link**. Der alte Link wird dabei ungültig. Gib den neuen direkt weiter und öffne ihn nicht selbst, sonst siehst du die Zettel dieser Person.
 - **Was der Betreiber sehen kann:** Wer Zugriff auf das Cloudflare-Konto hat, kann die Datenbank direkt lesen. Die App selbst zeigt dem Admin keine Inhalte.
 - **Gratis-Grenzen:** Workers erlauben 100.000 Anfragen pro Tag, D1 5 GB und 5 Mio. Lesezugriffe pro Tag. Für Wichtelrunden ist das mehr als genug.
+
+## Lizenz
+
+© 2026 byoernn. Der Code und die eigenen Inhalte stehen unter der [GNU General Public License 3.0](LICENSE).
